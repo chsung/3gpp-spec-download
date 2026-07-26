@@ -1,0 +1,630 @@
+{
+  "_reference": "TS 38.104 Section 5.2",
+  "version": "v20.0.0",
+  "bands": [
+    {
+      "band": "n1",
+      "ulMin": 1920,
+      "ulMax": 1980,
+      "dlMin": 2110,
+      "dlMax": 2170,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n2",
+      "ulMin": 1850,
+      "ulMax": 1910,
+      "dlMin": 1930,
+      "dlMax": 1990,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n3",
+      "ulMin": 1710,
+      "ulMax": 1785,
+      "dlMin": 1805,
+      "dlMax": 1880,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n5",
+      "ulMin": 824,
+      "ulMax": 849,
+      "dlMin": 869,
+      "dlMax": 894,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n7",
+      "ulMin": 2500,
+      "ulMax": 2570,
+      "dlMin": 2620,
+      "dlMax": 2690,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n8",
+      "ulMin": 880,
+      "ulMax": 915,
+      "dlMin": 925,
+      "dlMax": 960,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n12",
+      "ulMin": 699,
+      "ulMax": 716,
+      "dlMin": 729,
+      "dlMax": 746,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n13",
+      "ulMin": 777,
+      "ulMax": 787,
+      "dlMin": 746,
+      "dlMax": 756,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n14",
+      "ulMin": 788,
+      "ulMax": 798,
+      "dlMin": 758,
+      "dlMax": 768,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n18",
+      "ulMin": 815,
+      "ulMax": 830,
+      "dlMin": 860,
+      "dlMax": 875,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n20",
+      "ulMin": 832,
+      "ulMax": 862,
+      "dlMin": 791,
+      "dlMax": 821,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n24",
+      "ulMin": 1626.5,
+      "ulMax": 1660.5,
+      "dlMin": 1525,
+      "dlMax": 1559,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n25",
+      "ulMin": 1850,
+      "ulMax": 1915,
+      "dlMin": 1930,
+      "dlMax": 1995,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n26",
+      "ulMin": 814,
+      "ulMax": 849,
+      "dlMin": 859,
+      "dlMax": 894,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n28",
+      "ulMin": 703,
+      "ulMax": 748,
+      "dlMin": 758,
+      "dlMax": 803,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n29",
+      "ulMin": "-",
+      "ulMax": "-",
+      "dlMin": 717,
+      "dlMax": 728,
+      "duplex": "SDL"
+    },
+    {
+      "band": "n30",
+      "ulMin": 2305,
+      "ulMax": 2315,
+      "dlMin": 2350,
+      "dlMax": 2360,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n31",
+      "ulMin": 452.5,
+      "ulMax": 457.5,
+      "dlMin": 462.5,
+      "dlMax": 467.5,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n34",
+      "ulMin": 2010,
+      "ulMax": 2025,
+      "dlMin": 2010,
+      "dlMax": 2025,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n38",
+      "ulMin": 2570,
+      "ulMax": 2620,
+      "dlMin": 2570,
+      "dlMax": 2620,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n39",
+      "ulMin": 1880,
+      "ulMax": 1920,
+      "dlMin": 1880,
+      "dlMax": 1920,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n40",
+      "ulMin": 2300,
+      "ulMax": 2400,
+      "dlMin": 2300,
+      "dlMax": 2400,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n41",
+      "ulMin": 2496,
+      "ulMax": 2690,
+      "dlMin": 2496,
+      "dlMax": 2690,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n46",
+      "ulMin": 5150,
+      "ulMax": 5925,
+      "dlMin": 5150,
+      "dlMax": 5925,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n48",
+      "ulMin": 3550,
+      "ulMax": 3700,
+      "dlMin": 3550,
+      "dlMax": 3700,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n50",
+      "ulMin": 1432,
+      "ulMax": 1517,
+      "dlMin": 1432,
+      "dlMax": 1517,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n51",
+      "ulMin": 1427,
+      "ulMax": 1432,
+      "dlMin": 1427,
+      "dlMax": 1432,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n53",
+      "ulMin": 2483.5,
+      "ulMax": 2495,
+      "dlMin": 2483.5,
+      "dlMax": 2495,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n54",
+      "ulMin": 1670,
+      "ulMax": 1675,
+      "dlMin": 1670,
+      "dlMax": 1675,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n65",
+      "ulMin": 1920,
+      "ulMax": 2010,
+      "dlMin": 2110,
+      "dlMax": 2200,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n66",
+      "ulMin": 1710,
+      "ulMax": 1780,
+      "dlMin": 2110,
+      "dlMax": 2200,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n67",
+      "ulMin": "-",
+      "ulMax": "-",
+      "dlMin": 738,
+      "dlMax": 758,
+      "duplex": "SDL"
+    },
+    {
+      "band": "n68",
+      "ulMin": 698,
+      "ulMax": 728,
+      "dlMin": 753,
+      "dlMax": 783,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n70",
+      "ulMin": 1695,
+      "ulMax": 1710,
+      "dlMin": 1995,
+      "dlMax": 2020,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n71",
+      "ulMin": 663,
+      "ulMax": 698,
+      "dlMin": 617,
+      "dlMax": 652,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n72",
+      "ulMin": 451,
+      "ulMax": 456,
+      "dlMin": 461,
+      "dlMax": 466,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n74",
+      "ulMin": 1427,
+      "ulMax": 1470,
+      "dlMin": 1475,
+      "dlMax": 1518,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n75",
+      "ulMin": "-",
+      "ulMax": "-",
+      "dlMin": 1432,
+      "dlMax": 1517,
+      "duplex": "SDL"
+    },
+    {
+      "band": "n76",
+      "ulMin": "-",
+      "ulMax": "-",
+      "dlMin": 1427,
+      "dlMax": 1432,
+      "duplex": "SDL"
+    },
+    {
+      "band": "n77",
+      "ulMin": 3300,
+      "ulMax": 4200,
+      "dlMin": 3300,
+      "dlMax": 4200,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n78",
+      "ulMin": 3300,
+      "ulMax": 3800,
+      "dlMin": 3300,
+      "dlMax": 3800,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n79",
+      "ulMin": 4400,
+      "ulMax": 5000,
+      "dlMin": 4400,
+      "dlMax": 5000,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n80",
+      "ulMin": 1710,
+      "ulMax": 1785,
+      "dlMin": "-",
+      "dlMax": "-",
+      "duplex": "SUL"
+    },
+    {
+      "band": "n81",
+      "ulMin": 880,
+      "ulMax": 915,
+      "dlMin": "-",
+      "dlMax": "-",
+      "duplex": "SUL"
+    },
+    {
+      "band": "n82",
+      "ulMin": 832,
+      "ulMax": 862,
+      "dlMin": "-",
+      "dlMax": "-",
+      "duplex": "SUL"
+    },
+    {
+      "band": "n83",
+      "ulMin": 703,
+      "ulMax": 748,
+      "dlMin": "-",
+      "dlMax": "-",
+      "duplex": "SUL"
+    },
+    {
+      "band": "n84",
+      "ulMin": 1920,
+      "ulMax": 1980,
+      "dlMin": "-",
+      "dlMax": "-",
+      "duplex": "SUL"
+    },
+    {
+      "band": "n85",
+      "ulMin": 698,
+      "ulMax": 716,
+      "dlMin": 728,
+      "dlMax": 746,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n86",
+      "ulMin": 1710,
+      "ulMax": 1780,
+      "dlMin": "-",
+      "dlMax": "-",
+      "duplex": "SUL"
+    },
+    {
+      "band": "n87",
+      "ulMin": 410,
+      "ulMax": 415,
+      "dlMin": 420,
+      "dlMax": 425,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n88",
+      "ulMin": 412,
+      "ulMax": 417,
+      "dlMin": 422,
+      "dlMax": 427,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n89",
+      "ulMin": 824,
+      "ulMax": 849,
+      "dlMin": "-",
+      "dlMax": "-",
+      "duplex": "SUL"
+    },
+    {
+      "band": "n90",
+      "ulMin": 2496,
+      "ulMax": 2690,
+      "dlMin": 2496,
+      "dlMax": 2690,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n91",
+      "ulMin": 832,
+      "ulMax": 862,
+      "dlMin": 1427,
+      "dlMax": 1432,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n92",
+      "ulMin": 832,
+      "ulMax": 862,
+      "dlMin": 1432,
+      "dlMax": 1517,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n93",
+      "ulMin": 880,
+      "ulMax": 915,
+      "dlMin": 1427,
+      "dlMax": 1432,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n94",
+      "ulMin": 880,
+      "ulMax": 915,
+      "dlMin": 1432,
+      "dlMax": 1517,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n95",
+      "ulMin": 2010,
+      "ulMax": 2025,
+      "dlMin": "-",
+      "dlMax": "-",
+      "duplex": "SUL"
+    },
+    {
+      "band": "n96",
+      "ulMin": 5925,
+      "ulMax": 7125,
+      "dlMin": 5925,
+      "dlMax": 7125,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n97",
+      "ulMin": 2300,
+      "ulMax": 2400,
+      "dlMin": "-",
+      "dlMax": "-",
+      "duplex": "SUL"
+    },
+    {
+      "band": "n98",
+      "ulMin": 1880,
+      "ulMax": 1920,
+      "dlMin": "-",
+      "dlMax": "-",
+      "duplex": "SUL"
+    },
+    {
+      "band": "n99",
+      "ulMin": 1626.5,
+      "ulMax": 1660.5,
+      "dlMin": "-",
+      "dlMax": "-",
+      "duplex": "SUL"
+    },
+    {
+      "band": "n100",
+      "ulMin": 874.4,
+      "ulMax": 880,
+      "dlMin": 919.4,
+      "dlMax": 925,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n101",
+      "ulMin": 1900,
+      "ulMax": 1910,
+      "dlMin": 1900,
+      "dlMax": 1910,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n102",
+      "ulMin": 5925,
+      "ulMax": 6425,
+      "dlMin": 5925,
+      "dlMax": 6425,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n104",
+      "ulMin": 6425,
+      "ulMax": 7125,
+      "dlMin": 6425,
+      "dlMax": 7125,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n105",
+      "ulMin": 663,
+      "ulMax": 703,
+      "dlMin": 612,
+      "dlMax": 652,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n106",
+      "ulMin": 896,
+      "ulMax": 901,
+      "dlMin": 935,
+      "dlMax": 940,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n109",
+      "ulMin": 703,
+      "ulMax": 733,
+      "dlMin": 1432,
+      "dlMax": 1517,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n110",
+      "ulMin": 1390,
+      "ulMax": 1395,
+      "dlMin": 1432,
+      "dlMax": 1435,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n115",
+      "ulMin": 1427.9,
+      "ulMax": 1462.9,
+      "dlMin": 1475.9,
+      "dlMax": 1510.9,
+      "duplex": "FDD"
+    },
+    {
+      "band": "n257",
+      "ulMin": 26500,
+      "ulMax": 29500,
+      "dlMin": 26500,
+      "dlMax": 29500,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n258",
+      "ulMin": 24250,
+      "ulMax": 27500,
+      "dlMin": 24250,
+      "dlMax": 27500,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n259",
+      "ulMin": 39500,
+      "ulMax": 43500,
+      "dlMin": 39500,
+      "dlMax": 43500,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n260",
+      "ulMin": 37000,
+      "ulMax": 40000,
+      "dlMin": 37000,
+      "dlMax": 40000,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n261",
+      "ulMin": 27500,
+      "ulMax": 28350,
+      "dlMin": 27500,
+      "dlMax": 28350,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n262",
+      "ulMin": 47200,
+      "ulMax": 48200,
+      "dlMin": 47200,
+      "dlMax": 48200,
+      "duplex": "TDD"
+    },
+    {
+      "band": "n263",
+      "ulMin": 57000,
+      "ulMax": 71000,
+      "dlMin": 57000,
+      "dlMax": 71000,
+      "duplex": "TDD"
+    }
+  ]
+}
