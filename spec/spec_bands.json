@@ -1,6 +1,6 @@
 {
   "_reference": "TS 38.104 Section 5.2",
-  "version": "v20.0.0",
+  "version": "v20.1.0",
   "bands": [
     {
       "band": "n1",
