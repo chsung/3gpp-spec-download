@@ -76,24 +76,34 @@ def cell_text(tc, skip_superscript=True):
     return " ".join(paragraphs)
 
 
-def parse_num(val_str):
+def append_step_summary(lines):
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not summary_path:
+        return
+    with open(summary_path, "a", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+def parse_num(val_str, context=""):
     cleaned = re.sub(r"[\[\]\s,]", "", val_str)
     if not cleaned or cleaned.upper() in ("N/A", "NA", "-", "—", "N.A."):
         return "-"
     try:
         return float(cleaned) if "." in cleaned else int(cleaned)
     except ValueError:
+        loc = f" ({context})" if context else ""
+        print(f"Warning: Could not parse numeric value '{val_str}'{loc}; falling back to '-'.")
         return "-"
 
 
-def parse_range(range_str):
+def parse_range(range_str, context=""):
     cleaned = re.sub(r"\s*\(?[Nn]ote\s*\d+\)?.*", "", range_str).strip()
     cleaned = re.sub(r"\s*MHz\s*", "", cleaned, flags=re.I)
     cleaned = re.sub(r"\s*[\-\u2013\u2014\u2212]\s*", "-", cleaned)
     if "-" in cleaned:
         low, high = cleaned.split("-", 1)
-        return parse_num(low), parse_num(high)
-    val = parse_num(cleaned)
+        return parse_num(low, context), parse_num(high, context)
+    val = parse_num(cleaned, context)
     return val, val
 
 
@@ -125,14 +135,15 @@ def parse_bands(tables):
             band_name = band_match.group(1)
 
             if not is_combined and len(r) >= 4:
-                ul_min, ul_max = parse_range(r[1])
-                dl_min, dl_max = parse_range(r[2])
+                ul_min, ul_max = parse_range(r[1], f"{band_name} UL")
+                dl_min, dl_max = parse_range(r[2], f"{band_name} DL")
                 duplex = r[3].strip().split()[0]
             elif len(r) >= 3:
-                ul_min, ul_max = parse_range(r[1])
+                ul_min, ul_max = parse_range(r[1], f"{band_name} UL/DL")
                 dl_min, dl_max = ul_min, ul_max
                 duplex = r[2].strip().split()[0]
             else:
+                print(f"Warning: Skipping {band_name} row with unexpected column count ({len(r)}): {r}")
                 continue
 
             bands.append(
@@ -178,7 +189,10 @@ def parse_nrb_and_guardbands(tables):
             scs_str = r[0].strip()
             if not re.fullmatch(r"\d+", scs_str):
                 continue
-            scs_rows[int(scs_str)] = [parse_num(c) for c in r[1:]]
+            scs_rows[int(scs_str)] = [
+                parse_num(c, f"{'NRB' if is_nrb else 'GB'} SCS={scs_str} BW={bws[idx] if idx < len(bws) else idx}")
+                for idx, c in enumerate(r[1:])
+            ]
 
         scs_keys = tuple(sorted(scs_rows.keys()))
         fr_key = scs_to_fr.get(scs_keys)
@@ -198,11 +212,41 @@ def parse_nrb_and_guardbands(tables):
     return nrb, guardbands
 
 
-def read_existing_version(path):
+def read_existing_json(path):
     if not os.path.exists(path):
-        return None
+        return {}
     with open(path, "r", encoding="utf-8") as f:
-        return json.load(f).get("version")
+        return json.load(f)
+
+
+def summarize_bands_diff(old_bands, new_bands):
+    old_map = {b["band"]: b for b in old_bands}
+    new_map = {b["band"]: b for b in new_bands}
+    added = [b for b in new_map if b not in old_map]
+    removed = [b for b in old_map if b not in new_map]
+    modified = [b for b in new_map if b in old_map and new_map[b] != old_map[b]]
+    return added, removed, modified
+
+
+def summarize_fr_diff(old_section, new_section):
+    changes = []
+    for fr in ("fr1", "fr21", "fr22"):
+        old_bws = {item["bw"]: item for item in old_section.get(fr, [])}
+        new_bws = {item["bw"]: item for item in new_section.get(fr, [])}
+        if old_bws == new_bws:
+            continue
+        added = [bw for bw in new_bws if bw not in old_bws]
+        removed = [bw for bw in old_bws if bw not in new_bws]
+        modified = [bw for bw in new_bws if bw in old_bws and new_bws[bw] != old_bws[bw]]
+        parts = []
+        if added:
+            parts.append(f"+{added}")
+        if removed:
+            parts.append(f"-{removed}")
+        if modified:
+            parts.append(f"~{modified}")
+        changes.append(f"{fr}({', '.join(parts)})")
+    return changes
 
 
 def infer_version_from_filename(path):
@@ -236,10 +280,16 @@ def main():
         zip_name, version = find_latest_38104_zip()
         print(f"Latest on 3GPP FTP: {zip_name} ({version})")
 
-        bands_ver = read_existing_version(SPEC_BANDS_PATH)
-        nrb_ver = read_existing_version(SPEC_NRB_PATH)
+        old_bands_json = read_existing_json(SPEC_BANDS_PATH)
+        old_nrb_json = read_existing_json(SPEC_NRB_PATH)
+        bands_ver = old_bands_json.get("version")
+        nrb_ver = old_nrb_json.get("version")
         if not args.force and bands_ver == version and nrb_ver == version:
             print(f"Both spec_bands.json and spec_nrb.json are already at {version}. Use --force to overwrite.")
+            append_step_summary([
+                "### TS 38.104 (spec_bands.json / spec_nrb.json)",
+                f"- Already at latest version `{version}` (`{zip_name}`).",
+            ])
             return
 
         zip_url = f"{ARCHIVE_38104_URL}{zip_name}"
@@ -266,6 +316,21 @@ def main():
     if not bands or set(nrb.keys()) != {"fr1", "fr21", "fr22"} or set(guardbands.keys()) != {"fr1", "fr21", "fr22"}:
         raise RuntimeError("Parsed data is incomplete; aborting write to prevent corrupting JSON files.")
 
+    old_bands_json = read_existing_json(SPEC_BANDS_PATH)
+    old_nrb_json = read_existing_json(SPEC_NRB_PATH)
+    old_bands_ver = old_bands_json.get("version", "none")
+    old_nrb_ver = old_nrb_json.get("version", "none")
+    added_bands, removed_bands, modified_bands = summarize_bands_diff(old_bands_json.get("bands", []), bands)
+    nrb_changes = summarize_fr_diff(old_nrb_json.get("nrb", {}), nrb)
+    gb_changes = summarize_fr_diff(old_nrb_json.get("guardbands", {}), guardbands)
+
+    print(
+        f"Bands diff ({old_bands_ver} -> {version}): "
+        f"+{len(added_bands)} {added_bands}, -{len(removed_bands)} {removed_bands}, ~{len(modified_bands)} {modified_bands}"
+    )
+    print(f"NRB diff ({old_nrb_ver} -> {version}): {', '.join(nrb_changes) if nrb_changes else 'no changes'}")
+    print(f"Guardbands diff ({old_nrb_ver} -> {version}): {', '.join(gb_changes) if gb_changes else 'no changes'}")
+
     if args.dry_run:
         print("Dry-run enabled; skipping file writes.")
         return
@@ -288,6 +353,13 @@ def main():
         json.dump(nrb_data, f, indent=2, ensure_ascii=False)
 
     print(f"Updated {SPEC_BANDS_PATH} and {SPEC_NRB_PATH} to {version}.")
+    append_step_summary([
+        "### TS 38.104 (spec_bands.json / spec_nrb.json)",
+        f"- Version: `{old_bands_ver}` -> `{version}`",
+        f"- Bands (`{len(bands)}`): added `{added_bands}`, removed `{removed_bands}`, modified `{modified_bands}`",
+        f"- NRB changes: {', '.join(f'`{c}`' for c in nrb_changes) if nrb_changes else 'none'}",
+        f"- Guardbands changes: {', '.join(f'`{c}`' for c in gb_changes) if gb_changes else 'none'}",
+    ])
 
 
 if __name__ == "__main__":

@@ -40,5 +40,6 @@ jobs:
             echo "No changes in spec/ to commit."
             exit 0
           fi
+          git diff --cached --stat
           git commit -m "chore: auto-update 3GPP spec data"
           git push

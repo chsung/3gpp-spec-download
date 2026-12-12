@@ -32,6 +32,14 @@ def natural_sort_key(s):
     return [int(text) if text.isdigit() else text.lower() for text in re.split(r"(\d+)", s)]
 
 
+def append_step_summary(lines):
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not summary_path:
+        return
+    with open(summary_path, "a", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+
+
 def check_series(series_num, since_date):
     series_folder = f"{series_num}_series"
     url = f"{ARCHIVE_BASE_URL}{series_folder}/"
@@ -40,7 +48,9 @@ def check_series(series_num, since_date):
     try:
         response = requests.get(url, headers=HEADERS, timeout=20)
         if response.status_code != 200:
-            return results
+            msg = f"HTTP {response.status_code}"
+            print(f"Error checking {series_folder}: {msg}")
+            return results, (series_folder, msg)
 
         soup = BeautifulSoup(response.text, "html.parser")
         for a in soup.find_all("a"):
@@ -73,8 +83,9 @@ def check_series(series_num, since_date):
                 results.append((folder_name, date_str))
     except Exception as e:
         print(f"Error checking {series_folder}: {e}")
+        return results, (series_folder, str(e))
 
-    return results
+    return results, None
 
 
 def scan_recent_specs(since_date):
@@ -82,17 +93,24 @@ def scan_recent_specs(since_date):
     print(f"Scanning 3GPP archive (Series 21-38, modified >= {since_date})...")
 
     latest_by_spec = {}
+    failed_series = []
     with ThreadPoolExecutor(max_workers=6) as executor:
         futures = [executor.submit(check_series, s, since_date) for s in series_list]
         for future in futures:
-            for spec_num, mod_date in future.result():
+            items, err = future.result()
+            if err:
+                failed_series.append(err)
+            for spec_num, mod_date in items:
                 prev_date = latest_by_spec.get(spec_num)
                 if prev_date is None or mod_date > prev_date:
                     latest_by_spec[spec_num] = mod_date
 
     specs = sorted(latest_by_spec.items(), key=lambda x: (x[1], x[0]), reverse=True)
     print(f"Found {len(specs)} specifications modified on or after {since_date}.")
-    return specs
+    if failed_series:
+        failed_desc = ", ".join(f"{s} ({reason})" for s, reason in failed_series)
+        print(f"Warning: {len(failed_series)}/{len(series_list)} series failed to scan: {failed_desc}")
+    return specs, failed_series
 
 
 def write_diff_file(new_specs, since_date):
@@ -178,22 +196,36 @@ def main():
 
     if not os.path.exists(SPEC_NAMES_PATH):
         print(f"Error: {SPEC_NAMES_PATH} not found.")
-        return
+        sys.exit(1)
 
     with open(SPEC_NAMES_PATH, "r", encoding="utf-8") as f:
         spec_db = json.load(f)
 
     specs_dict = spec_db.get("specs", {})
+    prev_count = len(specs_dict)
+    prev_updated = spec_db.get("_updated", "unknown")
     existing_specs = set(specs_dict.keys())
 
     since_date = resolve_since_date(spec_db, args.since)
-    recent_specs = scan_recent_specs(since_date)
+    recent_specs, failed_series = scan_recent_specs(since_date)
     new_specs = [(spec, mod_date) for spec, mod_date in recent_specs if spec not in existing_specs]
 
     write_diff_file(new_specs, since_date)
 
+    if failed_series:
+        print("Error: Aborting due to series scan failures.")
+        append_step_summary([
+            "### spec_names.json",
+            f"- **Error**: Failed to scan {len(failed_series)} series (since `{since_date}`).",
+        ])
+        sys.exit(1)
+
     if not new_specs:
-        print("No new specifications to add. spec_names.json is up to date.")
+        print(f"No new specifications to add. spec_names.json is up to date ({prev_count} specs, _updated={prev_updated}).")
+        append_step_summary([
+            "### spec_names.json",
+            f"- No new specs found (since `{since_date}`). Total: `{prev_count}` (`_updated`: `{prev_updated}`).",
+        ])
         return
 
     if args.dry_run:
@@ -215,23 +247,42 @@ def main():
                 failed.append(spec_num)
 
     if not fetched:
-        print("\nNo titles were fetched successfully. spec_names.json was not modified.")
-        return
+        print("\nError: All title fetches failed. spec_names.json was not modified.")
+        append_step_summary([
+            "### spec_names.json",
+            f"- **Error**: Found {len(new_specs)} new specs, but all title fetches failed.",
+        ])
+        sys.exit(1)
 
     specs_dict.update(fetched)
     sorted_specs = dict(sorted(specs_dict.items(), key=lambda x: natural_sort_key(x[0])))
+    today_str = date.today().isoformat()
 
     output_data = {
-        "_updated": date.today().isoformat(),
+        "_updated": today_str,
         "specs": sorted_specs,
     }
 
     with open(SPEC_NAMES_PATH, "w", encoding="utf-8") as out:
         json.dump(output_data, out, indent=2, ensure_ascii=False)
 
-    print(f"\nUpdated {SPEC_NAMES_PATH} with {len(fetched)} new specifications.")
+    new_count = len(sorted_specs)
+    print(
+        f"\nUpdated {SPEC_NAMES_PATH}: {prev_count} -> {new_count} (+{len(fetched)}), "
+        f"_updated: {prev_updated} -> {today_str}."
+    )
     if failed:
         print(f"Skipped {len(failed)} specs without titles: {', '.join(failed)}")
+
+    summary_lines = [
+        "### spec_names.json",
+        f"- Updated: `{prev_count}` -> `{new_count}` (**+{len(fetched)}**), `_updated`: `{prev_updated}` -> `{today_str}` (since `{since_date}`)",
+    ]
+    for spec_num, title in sorted(fetched.items(), key=lambda x: natural_sort_key(x[0])):
+        summary_lines.append(f"  - `{spec_num}`: {title}")
+    if failed:
+        summary_lines.append(f"- Skipped (no title): {', '.join(f'`{s}`' for s in failed)}")
+    append_step_summary(summary_lines)
 
 
 if __name__ == "__main__":
