@@ -1,0 +1,238 @@
+import argparse
+import json
+import os
+import re
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
+
+import requests
+from bs4 import BeautifulSoup
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+
+SPEC_NAMES_PATH = os.path.join(BASE_DIR, "spec", "spec_names.json")
+DIFF_OUTPUT_PATH = os.path.join(SCRIPT_DIR, f"new_specs_{date.today().strftime('%y%m%d')}.txt")
+
+ARCHIVE_BASE_URL = "https://www.3gpp.org/ftp/Specs/archive/"
+DYNAREPORT_BASE_URL = "https://www.3gpp.org/DynaReport/"
+
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    )
+}
+
+
+def natural_sort_key(s):
+    return [int(text) if text.isdigit() else text.lower() for text in re.split(r"(\d+)", s)]
+
+
+def check_series(series_num, since_date):
+    series_folder = f"{series_num}_series"
+    url = f"{ARCHIVE_BASE_URL}{series_folder}/"
+    results = []
+
+    try:
+        response = requests.get(url, headers=HEADERS, timeout=20)
+        if response.status_code != 200:
+            return results
+
+        soup = BeautifulSoup(response.text, "html.parser")
+        for a in soup.find_all("a"):
+            href = a.get("href", "")
+            if not href:
+                continue
+
+            folder_name = href.rstrip("/").split("/")[-1]
+            if not folder_name.startswith(f"{series_num}."):
+                continue
+
+            date_str = None
+            parent_tr = a.find_parent("tr")
+            if parent_tr:
+                for td in parent_tr.find_all("td"):
+                    date_match = re.search(r"(\d{4})[/-](\d{2})[/-](\d{2})", td.get_text().strip())
+                    if date_match:
+                        date_str = f"{date_match.group(1)}-{date_match.group(2)}-{date_match.group(3)}"
+                        break
+
+            if not date_str:
+                a_idx = response.text.find(str(a))
+                if a_idx != -1:
+                    snippet = response.text[a_idx : a_idx + 250]
+                    date_match = re.search(r"(\d{4})[/-](\d{2})[/-](\d{2})", snippet)
+                    if date_match:
+                        date_str = f"{date_match.group(1)}-{date_match.group(2)}-{date_match.group(3)}"
+
+            if date_str and date_str >= since_date:
+                results.append((folder_name, date_str))
+    except Exception as e:
+        print(f"Error checking {series_folder}: {e}")
+
+    return results
+
+
+def scan_recent_specs(since_date):
+    series_list = [str(i) for i in range(21, 39)]
+    print(f"Scanning 3GPP archive (Series 21-38, modified >= {since_date})...")
+
+    latest_by_spec = {}
+    with ThreadPoolExecutor(max_workers=6) as executor:
+        futures = [executor.submit(check_series, s, since_date) for s in series_list]
+        for future in futures:
+            for spec_num, mod_date in future.result():
+                prev_date = latest_by_spec.get(spec_num)
+                if prev_date is None or mod_date > prev_date:
+                    latest_by_spec[spec_num] = mod_date
+
+    specs = sorted(latest_by_spec.items(), key=lambda x: (x[1], x[0]), reverse=True)
+    print(f"Found {len(specs)} specifications modified on or after {since_date}.")
+    return specs
+
+
+def write_diff_file(new_specs, since_date):
+    with open(DIFF_OUTPUT_PATH, "w", encoding="utf-8") as out:
+        out.write(
+            f"Found {len(new_specs)} new specifications not in spec_names.json "
+            f"(modified >= {since_date}):\n\n"
+        )
+        out.write(f"{'Spec Name':<15} | {'Modification Date':<17}\n")
+        out.write("-" * 36 + "\n")
+        for spec_num, mod_date in new_specs:
+            out.write(f"{spec_num:<15} | {mod_date:<17}\n")
+    print(f"Diff saved to: {DIFF_OUTPUT_PATH}")
+
+
+def fetch_title(spec_num):
+    clean_num = spec_num.replace(".", "")
+    url = f"{DYNAREPORT_BASE_URL}{clean_num}.htm"
+
+    try:
+        response = requests.get(url, headers=HEADERS, timeout=15)
+        if response.status_code == 200:
+            soup = BeautifulSoup(response.text, "html.parser")
+            title_element = soup.find(id="titleVal") or soup.find(attrs={"name": "titleVal"})
+
+            if not title_element:
+                title_label = soup.find(
+                    lambda tag: tag.name in ["td", "th", "span", "div"]
+                    and tag.get_text()
+                    and re.search(r"^title\s*:?\s*$", tag.get_text().strip(), re.I)
+                )
+                if title_label:
+                    next_el = title_label.find_next_sibling()
+                    if next_el:
+                        title_text = re.sub(r"\s+", " ", next_el.get_text().strip())
+                        if title_text:
+                            return spec_num, title_text
+
+            if title_element:
+                title_text = title_element.get_text().strip()
+                if not title_text and title_element.get("value"):
+                    title_text = title_element.get("value").strip()
+                if title_text:
+                    title_text = re.sub(r"\s+", " ", title_text)
+                    return spec_num, title_text
+
+        print(f"Failed to find title for {spec_num} (Status: {response.status_code})")
+    except Exception as e:
+        print(f"Error fetching {spec_num}: {e}")
+
+    return spec_num, None
+
+
+def resolve_since_date(spec_db, explicit_since, lookback_days=7):
+    """Use explicit --since if given; otherwise _updated minus lookback_days."""
+    if explicit_since:
+        return explicit_since
+
+    updated_str = spec_db.get("_updated")
+    if isinstance(updated_str, str):
+        try:
+            updated_date = date.fromisoformat(updated_str.strip())
+            return (updated_date - timedelta(days=lookback_days)).isoformat()
+        except ValueError:
+            pass
+
+    return "2026-12-01"
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Scan 3GPP specs and update spec_names.json.")
+    parser.add_argument(
+        "--since",
+        default=None,
+        help="Minimum modification date (YYYY-MM-DD) to scan. Default: _updated - 7 days (fallback: 2026-12-01)",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Only scan and write the diff file without updating spec_names.json.",
+    )
+    args = parser.parse_args()
+
+    if not os.path.exists(SPEC_NAMES_PATH):
+        print(f"Error: {SPEC_NAMES_PATH} not found.")
+        return
+
+    with open(SPEC_NAMES_PATH, "r", encoding="utf-8") as f:
+        spec_db = json.load(f)
+
+    specs_dict = spec_db.get("specs", {})
+    existing_specs = set(specs_dict.keys())
+
+    since_date = resolve_since_date(spec_db, args.since)
+    recent_specs = scan_recent_specs(since_date)
+    new_specs = [(spec, mod_date) for spec, mod_date in recent_specs if spec not in existing_specs]
+
+    write_diff_file(new_specs, since_date)
+
+    if not new_specs:
+        print("No new specifications to add. spec_names.json is up to date.")
+        return
+
+    if args.dry_run:
+        print("Dry-run enabled; skipping title fetch and spec_names.json update.")
+        return
+
+    print(f"\nFetching titles for {len(new_specs)} new specifications...")
+    fetched = {}
+    failed = []
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        futures = [executor.submit(fetch_title, spec) for spec, _ in new_specs]
+        for future in futures:
+            spec_num, title = future.result()
+            if title:
+                fetched[spec_num] = title
+                print(f"Fetched: {spec_num} -> {title[:60]}")
+            else:
+                failed.append(spec_num)
+
+    if not fetched:
+        print("\nNo titles were fetched successfully. spec_names.json was not modified.")
+        return
+
+    specs_dict.update(fetched)
+    sorted_specs = dict(sorted(specs_dict.items(), key=lambda x: natural_sort_key(x[0])))
+
+    output_data = {
+        "_updated": date.today().isoformat(),
+        "specs": sorted_specs,
+    }
+
+    with open(SPEC_NAMES_PATH, "w", encoding="utf-8") as out:
+        json.dump(output_data, out, indent=2, ensure_ascii=False)
+
+    print(f"\nUpdated {SPEC_NAMES_PATH} with {len(fetched)} new specifications.")
+    if failed:
+        print(f"Skipped {len(failed)} specs without titles: {', '.join(failed)}")
+
+
+if __name__ == "__main__":
+    main()
