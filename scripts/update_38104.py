@@ -4,11 +4,18 @@ import json
 import os
 import re
 import sys
+import time
 import xml.etree.ElementTree as ET
 import zipfile
 
-import requests
 from bs4 import BeautifulSoup
+
+try:
+    from curl_cffi import requests as http_requests
+    USE_CURL_CFFI = True
+except ImportError:
+    import requests as http_requests
+    USE_CURL_CFFI = False
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -20,11 +27,41 @@ ARCHIVE_38104_URL = "https://www.3gpp.org/ftp/Specs/archive/38_series/38.104/"
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    )
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
 }
+RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504, 520, 521, 522, 524}
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 NS = {"w": W_NS}
+
+
+def create_session():
+    if USE_CURL_CFFI:
+        return http_requests.Session(impersonate="chrome")
+    return http_requests.Session()
+
+
+def http_get(session, url, timeout=20, retries=3):
+    last_exc = None
+    last_resp = None
+    for attempt in range(retries):
+        try:
+            kwargs = {"timeout": timeout}
+            if not USE_CURL_CFFI:
+                kwargs["headers"] = HEADERS
+            resp = session.get(url, **kwargs)
+            last_resp = resp
+            if resp.status_code not in RETRYABLE_STATUS_CODES:
+                return resp
+        except Exception as e:
+            last_exc = e
+        if attempt < retries - 1:
+            time.sleep(1.5 * (2**attempt))
+    if last_resp is not None:
+        return last_resp
+    raise last_exc
 
 
 def decode_3gpp_version(code):
@@ -35,8 +72,8 @@ def decode_3gpp_version(code):
     return (major, minor, editorial), f"v{major}.{minor}.{editorial}"
 
 
-def find_latest_38104_zip():
-    response = requests.get(ARCHIVE_38104_URL, headers=HEADERS, timeout=20)
+def find_latest_38104_zip(session):
+    response = http_get(session, ARCHIVE_38104_URL, timeout=20, retries=3)
     response.raise_for_status()
     soup = BeautifulSoup(response.text, "html.parser")
 
@@ -276,26 +313,31 @@ def main():
         with open(args.docx, "rb") as f:
             docx_bytes = f.read()
     else:
-        print(f"Checking latest TS 38.104 on {ARCHIVE_38104_URL}...")
-        zip_name, version = find_latest_38104_zip()
-        print(f"Latest on 3GPP FTP: {zip_name} ({version})")
+        client_name = "curl_cffi" if USE_CURL_CFFI else "requests"
+        print(f"Checking latest TS 38.104 on {ARCHIVE_38104_URL} (client={client_name})...")
+        session = create_session()
+        try:
+            zip_name, version = find_latest_38104_zip(session)
+            print(f"Latest on 3GPP FTP: {zip_name} ({version})")
 
-        old_bands_json = read_existing_json(SPEC_BANDS_PATH)
-        old_nrb_json = read_existing_json(SPEC_NRB_PATH)
-        bands_ver = old_bands_json.get("version")
-        nrb_ver = old_nrb_json.get("version")
-        if not args.force and bands_ver == version and nrb_ver == version:
-            print(f"Both spec_bands.json and spec_nrb.json are already at {version}. Use --force to overwrite.")
-            append_step_summary([
-                "### TS 38.104 (spec_bands.json / spec_nrb.json)",
-                f"- Already at latest version `{version}` (`{zip_name}`).",
-            ])
-            return
+            old_bands_json = read_existing_json(SPEC_BANDS_PATH)
+            old_nrb_json = read_existing_json(SPEC_NRB_PATH)
+            bands_ver = old_bands_json.get("version")
+            nrb_ver = old_nrb_json.get("version")
+            if not args.force and bands_ver == version and nrb_ver == version:
+                print(f"Both spec_bands.json and spec_nrb.json are already at {version}. Use --force to overwrite.")
+                append_step_summary([
+                    "### TS 38.104 (spec_bands.json / spec_nrb.json)",
+                    f"- Already at latest version `{version}` (`{zip_name}`).",
+                ])
+                return
 
-        zip_url = f"{ARCHIVE_38104_URL}{zip_name}"
-        print(f"Downloading {zip_url}...")
-        resp = requests.get(zip_url, headers=HEADERS, timeout=60)
-        resp.raise_for_status()
+            zip_url = f"{ARCHIVE_38104_URL}{zip_name}"
+            print(f"Downloading {zip_url}...")
+            resp = http_get(session, zip_url, timeout=60, retries=3)
+            resp.raise_for_status()
+        finally:
+            session.close()
 
         with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
             docx_names = [n for n in zf.namelist() if n.lower().endswith(".docx")]

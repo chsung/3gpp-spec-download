@@ -3,11 +3,18 @@ import json
 import os
 import re
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
-import requests
 from bs4 import BeautifulSoup
+
+try:
+    from curl_cffi import requests as http_requests
+    USE_CURL_CFFI = True
+except ImportError:
+    import requests as http_requests
+    USE_CURL_CFFI = False
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -23,9 +30,39 @@ DYNAREPORT_BASE_URL = "https://www.3gpp.org/DynaReport/"
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    )
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
 }
+RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504, 520, 521, 522, 524}
+
+
+def create_session():
+    if USE_CURL_CFFI:
+        return http_requests.Session(impersonate="chrome")
+    return http_requests.Session()
+
+
+def http_get(session, url, timeout=20, retries=3):
+    last_exc = None
+    last_resp = None
+    for attempt in range(retries):
+        try:
+            kwargs = {"timeout": timeout}
+            if not USE_CURL_CFFI:
+                kwargs["headers"] = HEADERS
+            resp = session.get(url, **kwargs)
+            last_resp = resp
+            if resp.status_code not in RETRYABLE_STATUS_CODES:
+                return resp
+        except Exception as e:
+            last_exc = e
+        if attempt < retries - 1:
+            time.sleep(1.5 * (2**attempt))
+    if last_resp is not None:
+        return last_resp
+    raise last_exc
 
 
 def natural_sort_key(s):
@@ -40,13 +77,13 @@ def append_step_summary(lines):
         f.write("\n".join(lines) + "\n")
 
 
-def check_series(series_num, since_date):
+def check_series(session, series_num, since_date):
     series_folder = f"{series_num}_series"
     url = f"{ARCHIVE_BASE_URL}{series_folder}/"
     results = []
 
     try:
-        response = requests.get(url, headers=HEADERS, timeout=20)
+        response = http_get(session, url, timeout=20, retries=3)
         if response.status_code != 200:
             msg = f"HTTP {response.status_code}"
             print(f"Error checking {series_folder}: {msg}")
@@ -90,20 +127,25 @@ def check_series(series_num, since_date):
 
 def scan_recent_specs(since_date):
     series_list = [str(i) for i in range(21, 39)]
-    print(f"Scanning 3GPP archive (Series 21-38, modified >= {since_date})...")
+    client_name = "curl_cffi" if USE_CURL_CFFI else "requests"
+    print(f"Scanning 3GPP archive (Series 21-38, modified >= {since_date}, client={client_name})...")
 
     latest_by_spec = {}
     failed_series = []
-    with ThreadPoolExecutor(max_workers=6) as executor:
-        futures = [executor.submit(check_series, s, since_date) for s in series_list]
-        for future in futures:
-            items, err = future.result()
+    session = create_session()
+    try:
+        for idx, s in enumerate(series_list):
+            if idx > 0:
+                time.sleep(0.3)
+            items, err = check_series(session, s, since_date)
             if err:
                 failed_series.append(err)
             for spec_num, mod_date in items:
                 prev_date = latest_by_spec.get(spec_num)
                 if prev_date is None or mod_date > prev_date:
                     latest_by_spec[spec_num] = mod_date
+    finally:
+        session.close()
 
     specs = sorted(latest_by_spec.items(), key=lambda x: (x[1], x[0]), reverse=True)
     print(f"Found {len(specs)} specifications modified on or after {since_date}.")
@@ -129,9 +171,10 @@ def write_diff_file(new_specs, since_date):
 def fetch_title(spec_num):
     clean_num = spec_num.replace(".", "")
     url = f"{DYNAREPORT_BASE_URL}{clean_num}.htm"
+    session = create_session()
 
     try:
-        response = requests.get(url, headers=HEADERS, timeout=15)
+        response = http_get(session, url, timeout=15, retries=3)
         if response.status_code == 200:
             soup = BeautifulSoup(response.text, "html.parser")
             title_element = soup.find(id="titleVal") or soup.find(attrs={"name": "titleVal"})
@@ -160,6 +203,8 @@ def fetch_title(spec_num):
         print(f"Failed to find title for {spec_num} (Status: {response.status_code})")
     except Exception as e:
         print(f"Error fetching {spec_num}: {e}")
+    finally:
+        session.close()
 
     return spec_num, None
 
@@ -236,7 +281,7 @@ def main():
     fetched = {}
     failed = []
 
-    with ThreadPoolExecutor(max_workers=8) as executor:
+    with ThreadPoolExecutor(max_workers=2) as executor:
         futures = [executor.submit(fetch_title, spec) for spec, _ in new_specs]
         for future in futures:
             spec_num, title = future.result()
