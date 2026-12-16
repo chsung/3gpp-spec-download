@@ -1,5 +1,5 @@
 {
-  "_updated": "2026-12-09",
+  "_updated": "2026-12-16",
   "specs": {
     "21.101": "Technical Specifications and Technical Reports for a UTRAN-based 3GPP system",
     "21.111": "USIM and IC card requirements",
@@ -552,6 +552,7 @@
     "24.281": "Mission Critical Video (MCVideo) signalling control; Protocol specification",
     "24.282": "Mission Critical Data (MCData) signalling control; Protocol specification",
     "24.283": "Mission Critical Location Management (MCLoc); Protocol Specification",
+    "24.284": "MC UE Management server; Protocol Specification",
     "24.285": "Allowed Closed Subscriber Group (CSG) list; Management Object (MO)",
     "24.286": "IP Multimedia (IM) Core Network (CN) subsystem Centralized Services (ICS); Management Object (MO)",
     "24.292": "IP Multimedia (IM) Core Network (CN) subsystem Centralized Services (ICS); Stage 3",
